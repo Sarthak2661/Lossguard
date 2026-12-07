@@ -4,7 +4,7 @@ import json
 from datetime import UTC, date, datetime
 
 import pandas as pd
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, bindparam, create_engine, text
 
 from lossguard.explanations import LLMProviderConfig, explain_transaction
 
@@ -107,7 +107,9 @@ def load_simulation_rows(
     )
 
 
-def load_recent_transactions(engine: Engine, category: str, limit: int = 200) -> pd.DataFrame:
+def load_recent_transactions(
+    engine: Engine, category: str, limit: int = 200, *, decision: str | None = None
+) -> pd.DataFrame:
     query = text(
         """
         select transaction_id, event_time, merchant, merchant_category, amount,
@@ -116,11 +118,49 @@ def load_recent_transactions(engine: Engine, category: str, limit: int = 200) ->
                explanation_generated_at
         from public.scored_transactions
         where merchant_category = :category
-        order by event_time desc
+          and (cast(:decision as text) is null or decision = :decision)
+        order by event_time desc, transaction_id desc
         limit :row_limit
         """
     )
-    frame = pd.read_sql(query, engine, params={"category": category, "row_limit": limit})
+    frame = pd.read_sql(
+        query, engine, params={"category": category, "decision": decision, "row_limit": limit}
+    )
+    for column in ("explanation", "feature_snapshot"):
+        frame[column] = frame[column].map(
+            lambda value: json.loads(value) if isinstance(value, str) else value
+        )
+    return frame
+
+
+def load_payment_explorer(
+    engine: Engine, start_date: date, end_date: date, categories: tuple[str, ...]
+) -> pd.DataFrame:
+    """Return up to six recently scored payments per recommendation in source-time order."""
+    query = text(
+        """
+        select sample.*
+        from (values ('approve'), ('verify'), ('decline')) as actions(decision)
+        cross join lateral (
+            select transaction_id, event_time, merchant_category, amount, decision,
+                   fraud_probability, verify_threshold, decline_threshold, model_version,
+                   explanation, feature_snapshot
+            from public.scored_transactions
+            where decision = actions.decision
+              and event_time >= cast(:start_date as date)
+              and event_time < cast(:end_date as date) + interval '1 day'
+              and merchant_category in :categories
+            order by event_time desc, transaction_id desc
+            limit 6
+        ) as sample
+        order by sample.event_time, sample.transaction_id
+        """
+    ).bindparams(bindparam("categories", expanding=True))
+    frame = pd.read_sql(
+        query, engine, params={
+            "start_date": start_date, "end_date": end_date, "categories": categories,
+        },
+    )
     for column in ("explanation", "feature_snapshot"):
         frame[column] = frame[column].map(
             lambda value: json.loads(value) if isinstance(value, str) else value

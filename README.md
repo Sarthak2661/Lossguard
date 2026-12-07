@@ -35,13 +35,25 @@ simple calculation as its decision rule.
 
 ## See the product
 
+For a quick, no-login walkthrough, run the separate [read-only interactive demo](docs/public-demo.md).
+It opens with a filterable list of sample payments and explains the selected recommendation.
+Choose **Watch replay** to reveal those decisions in order, or use the cost slider to explore
+how changing when to block a payment affects fraud losses, customer friction, and total cost.
+The held-out evaluation and architecture are under **How it works**.
+It needs no database, model file, or secrets; the linked guide includes exact Streamlit
+Community Cloud publishing steps. The demo's slider is an illustrative **single-threshold**
+what-if calculation, separate from the **category-specific** policy reported above.
+
 ![LossGuard Streamlit dashboard showing transaction outcomes, model health, and daily movement](docs/images/dashboard-overview.png)
 
 The screenshot shows a **50,000-transaction replay slice**. Its savings card compares the
 category-specific policy with the **global-threshold policy**, so it can be negative for a slice.
 The 79.9% benchmark above instead compares the **full offline test** with **approve everything**;
 the two figures have different populations and baselines and must not be compared directly.
-The dashboard also offers a segment table, a live threshold simulator, and transaction-level SHAP
+The pipeline dashboard includes a **Payment explorer** backed by scored PostgreSQL rows. Filter
+the date range and merchant categories, then select a payment to see its recorded recommendation.
+**Watch replay** reveals the selected sample in source-time order and can be paused or resumed.
+The dashboard also has a segment table, a threshold simulator, and transaction-level SHAP
 explanations. Optional Grafana panels show ingestion, consumer lag, validation failures, and
 container health.
 

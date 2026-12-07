@@ -234,6 +234,9 @@ services:
   dashboard:
     <<: *runtime
     command: ["streamlit", "run", "streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    configs:
+      - source: dashboard_theme
+        target: /app/.streamlit/config.toml
     ports:
       - "127.0.0.1:8501:8501"
     depends_on:
@@ -369,6 +372,10 @@ services:
     command: ["ruff", "check", "."]
     profiles: ["tools"]
     restart: "no"
+
+configs:
+  dashboard_theme:
+    file: ./.streamlit/config.toml
 
 volumes:
   redpanda_data:
